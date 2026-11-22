@@ -25,3 +25,38 @@ except pygame.error as e:
     print(f"Error loading '{AUDIO_FILE}': {e}")
     print("Make sure the audio file is in the same folder as this script.")
     sys.exit()
+
+running = True
+while running:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+            
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE:
+                if is_playing:
+                    pygame.mixer.music.pause()
+                    is_playing = False
+                else:
+                    pygame.mixer.music.unpause()
+                    is_playing = True
+            
+            elif event.key == pygame.K_r:
+                pygame.mixer.music.play()
+                is_playing = True
+
+    screen.fill(BG_COLOR)
+
+    for x in range(0, WIDTH, PIXEL_SIZE):
+        for y in range(0, HEIGHT, PIXEL_SIZE):
+            rect = pygame.Rect(x, y, PIXEL_SIZE - 2, PIXEL_SIZE - 2)
+            if is_playing and y == HEIGHT // 2:
+                pygame.draw.rect(screen, ACTIVE_COLOR, rect)
+            else:
+                pygame.draw.rect(screen, GRID_COLOR, rect)
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+sys.exit()
