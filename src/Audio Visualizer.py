@@ -14,13 +14,15 @@ BG_COLOR = (18, 18, 24)
 GRID_COLOR = (40, 44, 52)
 ACTIVE_COLOR = (0, 255, 170)
 
-AUDIO_FILE = "sample.wav"
+AUDIO_FILE = "sample.mp3"
+SKIP_SECONDS = 5.0
+track_offset = 0.0
 
 try:
     pygame.mixer.music.load(AUDIO_FILE)
     pygame.mixer.music.play()
     is_playing = True
-    print(f"Playing: {AUDIO_FILE} | Press SPACE to Pause/Resume, R to Restart.")
+    print(f"Playing: {AUDIO_FILE} | SPACE: Pause/Resume | R: Restart | LEFT/RIGHT: Skip 5s")
 except pygame.error as e:
     print(f"Error loading '{AUDIO_FILE}': {e}")
     print("Make sure the audio file is in the same folder as this script.")
@@ -42,8 +44,23 @@ while running:
                     is_playing = True
             
             elif event.key == pygame.K_r:
+                track_offset = 0.0
                 pygame.mixer.music.play()
                 is_playing = True
+
+            elif event.key == pygame.K_RIGHT:
+                current_pos = track_offset + (pygame.mixer.music.get_pos() / 1000.0)
+                track_offset = current_pos + SKIP_SECONDS
+                pygame.mixer.music.play(start=track_offset)
+                if not is_playing:
+                    pygame.mixer.music.pause()
+
+            elif event.key == pygame.K_LEFT:
+                current_pos = track_offset + (pygame.mixer.music.get_pos() / 1000.0)
+                track_offset = max(0.0, current_pos - SKIP_SECONDS)
+                pygame.mixer.music.play(start=track_offset)
+                if not is_playing:
+                    pygame.mixer.music.pause()
 
     screen.fill(BG_COLOR)
 
