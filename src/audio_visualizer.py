@@ -14,7 +14,7 @@ BG_COLOR = (18, 18, 24)
 GRID_COLOR = (40, 44, 52)
 ACTIVE_COLOR = (0, 255, 170)
 
-AUDIO_FILE = "sample.mp3"
+AUDIO_FILE = "sample.wav"
 SKIP_SECONDS = 5.0
 track_offset = 0.0
 
