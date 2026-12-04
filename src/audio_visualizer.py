@@ -93,6 +93,26 @@ while running:
                 if not is_playing:
                     pygame.mixer.music.pause()
 
+    pos_ms = pygame.mixer.music.get_pos()
+    if pos_ms == -1:
+        current_time = track_length if is_playing else track_offset
+    else:
+        current_time = track_offset + (pos_ms / 1000.0)
+
+    bar_heights = [0] * COLS
+    if is_playing and current_time < track_length:
+        sample_idx = int(current_time * sample_rate)
+        if sample_idx + FFT_SIZE < total_samples:
+            chunk = mono_samples[sample_idx : sample_idx + FFT_SIZE] * hanning_window
+            fft_mags = np.abs(np.fft.rfft(chunk))
+
+            for col in range(COLS):
+                start_bin = bin_edges[col]
+                end_bin = max(start_bin + 1, bin_edges[col + 1])
+                band_energy = np.mean(fft_mags[start_bin:end_bin])
+                scaled = np.log1p(band_energy * 2.5) / 4.5
+                bar_heights[col] = min(ROWS, int(scaled * ROWS))
+
     screen.fill(BG_COLOR)
 
     for x in range(0, WIDTH, PIXEL_SIZE):
