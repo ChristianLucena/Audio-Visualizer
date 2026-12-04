@@ -1,4 +1,5 @@
 import pygame
+import numpy as np
 import sys
 
 pygame.init()
@@ -6,18 +7,30 @@ pygame.mixer.init()
 
 WIDTH, HEIGHT = 640, 480
 PIXEL_SIZE = 20
+COLS = WIDTH // PIXEL_SIZE
+ROWS = (HEIGHT - PIXEL_SIZE) // PIXEL_SIZE
+
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("PixelFreq - Week 1 Prototype")
+pygame.display.set_caption("PixelFreq - Week 2 FFT Visualizer")
 clock = pygame.time.Clock()
 
 BG_COLOR = (18, 18, 24)
 GRID_COLOR = (40, 44, 52)
-ACTIVE_COLOR = (0, 255, 170)
+BASS_COLOR = (255, 70, 120)
+MID_COLOR = (0, 255, 170)
+TREBLE_COLOR = (80, 180, 255)
 BAR_BG_COLOR = (30, 33, 40)
 
 AUDIO_FILE = "sample.mp3"
 SKIP_SECONDS = 5.0
+FFT_SIZE = 2048
 track_offset = 0.0
+
+BAR_X = 10
+BAR_WIDTH = WIDTH - 20
+BAR_HEIGHT = 10
+BAR_Y = HEIGHT - BAR_HEIGHT - 5
+bar_rect = pygame.Rect(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)
 
 try:
     track_length = pygame.mixer.Sound(AUDIO_FILE).get_length()
