@@ -33,14 +33,30 @@ BAR_Y = HEIGHT - BAR_HEIGHT - 5
 bar_rect = pygame.Rect(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)
 
 try:
-    track_length = pygame.mixer.Sound(AUDIO_FILE).get_length()
+    sound = pygame.mixer.Sound(AUDIO_FILE)
+    track_length = sound.get_length()
+
+    raw_samples = pygame.sndarray.array(sound)
+    if raw_samples.ndim > 1:
+        mono_samples = raw_samples.mean(axis=1)
+    else:
+        mono_samples = raw_samples.astype(np.float64)
+
+    max_amp = np.max(np.abs(mono_samples))
+    if max_amp > 0:
+        mono_samples = mono_samples / max_amp
+
+    sample_rate = pygame.mixer.get_init()[0]
+    total_samples = len(mono_samples)
+    hanning_window = np.hanning(FFT_SIZE)
+    bin_edges = np.geomspace(2, FFT_SIZE // 4, COLS + 1, dtype=int)
+
     pygame.mixer.music.load(AUDIO_FILE)
     pygame.mixer.music.play()
     is_playing = True
-    print(f"Playing: {AUDIO_FILE} ({track_length:.1f}s) | SPACE: Pause/Resume | R: Restart | LEFT/RIGHT: Skip 5s")
-except pygame.error as e:
+    print(f"Playing: {AUDIO_FILE} ({track_length:.1f}s) | SPACE: Pause/Resume | R: Restart | LEFT/RIGHT: Skip 5s | Click Bar: Seek")
+except Exception as e:
     print(f"Error loading '{AUDIO_FILE}': {e}")
-    print("Make sure the audio file is in the same folder as this script.")
     sys.exit()
 
 running = True
