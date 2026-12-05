@@ -115,26 +115,26 @@ while running:
 
     screen.fill(BG_COLOR)
 
-    for x in range(0, WIDTH, PIXEL_SIZE):
-        for y in range(0, HEIGHT - PIXEL_SIZE, PIXEL_SIZE):
+    for col in range(COLS):
+        if col < COLS // 3:
+            active_col_color = BASS_COLOR
+        elif col < (2 * COLS) // 3:
+            active_col_color = MID_COLOR
+        else:
+            active_col_color = TREBLE_COLOR
+
+        for row in range(ROWS):
+            x = col * PIXEL_SIZE
+            y = row * PIXEL_SIZE
             rect = pygame.Rect(x, y, PIXEL_SIZE - 2, PIXEL_SIZE - 2)
-            if is_playing and y == HEIGHT // 2:
-                pygame.draw.rect(screen, ACTIVE_COLOR, rect)
+            if (ROWS - 1 - row) < bar_heights[col]:
+                pygame.draw.rect(screen, active_col_color, rect)
             else:
                 pygame.draw.rect(screen, GRID_COLOR, rect)
 
-    pos_ms = pygame.mixer.music.get_pos()
-    if pos_ms == -1:
-        current_time = track_length if is_playing else track_offset
-    else:
-        current_time = track_offset + (pos_ms / 1000.0)
-
     progress = min(1.0, max(0.0, current_time / track_length)) if track_length > 0 else 0
-    bar_height = 10
-    bar_y = HEIGHT - bar_height - 5
-
-    pygame.draw.rect(screen, BAR_BG_COLOR, (10, bar_y, WIDTH - 20, bar_height))
-    pygame.draw.rect(screen, ACTIVE_COLOR, (10, bar_y, int((WIDTH - 20) * progress), bar_height))
+    pygame.draw.rect(screen, BAR_BG_COLOR, bar_rect)
+    pygame.draw.rect(screen, MID_COLOR, (BAR_X, BAR_Y, int(BAR_WIDTH * progress), BAR_HEIGHT))
 
     pygame.display.flip()
     clock.tick(60)
