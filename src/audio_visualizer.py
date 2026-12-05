@@ -35,7 +35,6 @@ bar_rect = pygame.Rect(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)
 try:
     sound = pygame.mixer.Sound(AUDIO_FILE)
     track_length = sound.get_length()
-
     raw_samples = pygame.sndarray.array(sound)
     if raw_samples.ndim > 1:
         mono_samples = raw_samples.mean(axis=1)
@@ -64,7 +63,7 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-            
+
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_SPACE:
                 if is_playing:
@@ -73,7 +72,7 @@ while running:
                 else:
                     pygame.mixer.music.unpause()
                     is_playing = True
-            
+
             elif event.key == pygame.K_r:
                 track_offset = 0.0
                 pygame.mixer.music.play()
@@ -89,6 +88,15 @@ while running:
             elif event.key == pygame.K_LEFT:
                 current_pos = track_offset + (pygame.mixer.music.get_pos() / 1000.0)
                 track_offset = max(0.0, current_pos - SKIP_SECONDS)
+                pygame.mixer.music.play(start=track_offset)
+                if not is_playing:
+                    pygame.mixer.music.pause()
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if bar_rect.collidepoint(event.pos):
+                click_ratio = (event.pos[0] - BAR_X) / BAR_WIDTH
+                click_ratio = min(1.0, max(0.0, click_ratio))
+                track_offset = click_ratio * track_length
                 pygame.mixer.music.play(start=track_offset)
                 if not is_playing:
                     pygame.mixer.music.pause()
