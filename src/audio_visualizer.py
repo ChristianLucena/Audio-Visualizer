@@ -16,7 +16,8 @@ PIXEL_SIZE = 20
 COLS = WIDTH // PIXEL_SIZE
 ROWS = (HEIGHT - PIXEL_SIZE) // PIXEL_SIZE
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+is_fullscreen = False
+screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED)
 pygame.display.set_caption("PixelFreq - Drag & Drop Any Audio File")
 clock = pygame.time.Clock()
 
@@ -77,6 +78,12 @@ peak_heights = [0.0] * COLS
 hanning_window = np.hanning(FFT_SIZE)
 bin_edges = np.geomspace(2, FFT_SIZE // 4, COLS + 1, dtype=int)
 active_audio_buffer = None
+
+def toggle_fullscreen():
+    global is_fullscreen, screen
+    is_fullscreen = not is_fullscreen
+    flags = pygame.SCALED | pygame.FULLSCREEN if is_fullscreen else pygame.SCALED
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), flags)
 
 def load_track(filepath):
     global active_audio_buffer
@@ -148,7 +155,13 @@ while running:
                 print(f"Error loading '{event.file}': {e}")
 
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_SPACE and total_samples > 0:
+            if event.key in (pygame.K_f, pygame.K_F11):
+                toggle_fullscreen()
+
+            elif event.key == pygame.K_ESCAPE and is_fullscreen:
+                toggle_fullscreen()
+
+            elif event.key == pygame.K_SPACE and total_samples > 0:
                 if is_playing:
                     pygame.mixer.music.pause()
                     is_playing = False
