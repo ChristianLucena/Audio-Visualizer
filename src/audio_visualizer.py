@@ -8,6 +8,7 @@ import imageio_ffmpeg
 
 FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 
+pygame.mixer.pre_init(44100, -16, 2, 2048)
 pygame.init()
 pygame.mixer.init()
 
@@ -77,7 +78,12 @@ smooth_heights = [0.0] * COLS
 peak_heights = [0.0] * COLS
 hanning_window = np.hanning(FFT_SIZE)
 bin_edges = np.geomspace(2, FFT_SIZE // 4, COLS + 1, dtype=int)
-active_audio_buffer = None
+
+audio_channel = pygame.mixer.Channel(0)
+raw_stereo = None
+active_sound = None
+play_start_ticks = 0
+paused_elapsed = 0.0
 
 def toggle_fullscreen():
     global is_fullscreen, screen
@@ -85,33 +91,53 @@ def toggle_fullscreen():
     flags = pygame.SCALED | pygame.FULLSCREEN if is_fullscreen else pygame.SCALED
     screen = pygame.display.set_mode((WIDTH, HEIGHT), flags)
 
+def get_current_time():
+    if total_samples == 0:
+        return 0.0
+    if is_playing:
+        elapsed = track_offset + ((pygame.time.get_ticks() - play_start_ticks) / 1000.0)
+        return min(track_length, max(0.0, elapsed))
+    return track_offset
+
+def seek_to(target_time):
+    global track_offset, active_sound, play_start_ticks
+    if raw_stereo is None or total_samples == 0:
+        return
+    track_offset = min(track_length, max(0.0, target_time))
+    audio_channel.stop()
+    start_sample = int(track_offset * sample_rate)
+    if start_sample < total_samples:
+        sliced = np.ascontiguousarray(raw_stereo[start_sample:])
+        active_sound = pygame.sndarray.make_sound(sliced)
+        audio_channel.play(active_sound)
+        play_start_ticks = pygame.time.get_ticks()
+        if not is_playing:
+            audio_channel.pause()
+
 def load_track(filepath):
-    global active_audio_buffer
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext in (".wav", ".ogg"):
-        sound = pygame.mixer.Sound(filepath)
-        pygame.mixer.music.load(filepath)
-        active_audio_buffer = None
-    else:
-        cmd = [FFMPEG_EXE, "-i", filepath, "-f", "wav", "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2", "pipe:1"]
-        process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
-        sound = pygame.mixer.Sound(io.BytesIO(process.stdout))
-        active_audio_buffer = io.BytesIO(process.stdout)
-        pygame.mixer.music.load(active_audio_buffer)
+    global raw_stereo, active_sound, play_start_ticks, track_offset, is_playing
+    audio_channel.stop()
+    cmd = [FFMPEG_EXE, "-i", filepath, "-f", "wav", "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2", "pipe:1"]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    sound = pygame.mixer.Sound(io.BytesIO(proc.stdout))
 
-    length = sound.get_length()
-    raw = pygame.sndarray.array(sound)
-    if raw.ndim > 1:
-        mono = raw.mean(axis=1)
-    else:
-        mono = raw.astype(np.float64)
+    raw_stereo = pygame.sndarray.array(sound)
+    if raw_stereo.ndim == 1:
+        raw_stereo = np.column_stack((raw_stereo, raw_stereo))
 
+    mono = raw_stereo.mean(axis=1)
     max_amp = np.max(np.abs(mono))
     if max_amp > 0:
         mono = mono / max_amp
 
-    rate = pygame.mixer.get_init()[0]
-    pygame.mixer.music.play()
+    rate = 44100
+    length = len(mono) / float(rate)
+    track_offset = 0.0
+    is_playing = True
+    active_sound = sound
+    audio_channel.play(active_sound)
+    play_start_ticks = pygame.time.get_ticks()
+
     filename = os.path.basename(filepath)
     pygame.display.set_caption(f"PixelFreq - {filename} [{PALETTES[palette_idx]['name']}]")
     return mono, length, rate, filename
@@ -119,7 +145,7 @@ def load_track(filepath):
 mono_samples = np.array([], dtype=np.float64)
 total_samples = 0
 track_length = 0.0
-sample_rate = pygame.mixer.get_init()[0]
+sample_rate = 44100
 current_filename = "No File Loaded (Drag & Drop Audio)"
 track_offset = 0.0
 is_playing = False
@@ -130,7 +156,6 @@ for fname in os.listdir(script_dir):
         try:
             mono_samples, track_length, sample_rate, current_filename = load_track(os.path.join(script_dir, fname))
             total_samples = len(mono_samples)
-            is_playing = True
             break
         except Exception:
             pass
@@ -147,8 +172,6 @@ while running:
             try:
                 mono_samples, track_length, sample_rate, current_filename = load_track(event.file)
                 total_samples = len(mono_samples)
-                track_offset = 0.0
-                is_playing = True
                 smooth_heights = [0.0] * COLS
                 peak_heights = [0.0] * COLS
             except Exception as e:
@@ -163,49 +186,42 @@ while running:
 
             elif event.key == pygame.K_SPACE and total_samples > 0:
                 if is_playing:
-                    pygame.mixer.music.pause()
+                    track_offset = get_current_time()
+                    audio_channel.pause()
                     is_playing = False
                 else:
-                    pygame.mixer.music.unpause()
-                    is_playing = True
+                    if track_offset >= track_length:
+                        track_offset = 0.0
+                        is_playing = True
+                        seek_to(0.0)
+                    else:
+                        play_start_ticks = pygame.time.get_ticks()
+                        audio_channel.unpause()
+                        is_playing = True
 
             elif event.key == pygame.K_r and total_samples > 0:
-                track_offset = 0.0
-                pygame.mixer.music.play()
                 is_playing = True
+                seek_to(0.0)
 
             elif event.key == pygame.K_c:
                 palette_idx = (palette_idx + 1) % len(PALETTES)
                 pygame.display.set_caption(f"PixelFreq - {current_filename} [{PALETTES[palette_idx]['name']}]")
 
             elif event.key == pygame.K_RIGHT and total_samples > 0:
-                current_pos = track_offset + (pygame.mixer.music.get_pos() / 1000.0)
-                track_offset = min(track_length, current_pos + SKIP_SECONDS)
-                pygame.mixer.music.play(start=track_offset)
-                if not is_playing:
-                    pygame.mixer.music.pause()
+                current_pos = get_current_time()
+                seek_to(current_pos + SKIP_SECONDS)
 
             elif event.key == pygame.K_LEFT and total_samples > 0:
-                current_pos = track_offset + (pygame.mixer.music.get_pos() / 1000.0)
-                track_offset = max(0.0, current_pos - SKIP_SECONDS)
-                pygame.mixer.music.play(start=track_offset)
-                if not is_playing:
-                    pygame.mixer.music.pause()
+                current_pos = get_current_time()
+                seek_to(current_pos - SKIP_SECONDS)
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and total_samples > 0:
             if bar_rect.collidepoint(event.pos):
                 click_ratio = (event.pos[0] - BAR_X) / BAR_WIDTH
                 click_ratio = min(1.0, max(0.0, click_ratio))
-                track_offset = click_ratio * track_length
-                pygame.mixer.music.play(start=track_offset)
-                if not is_playing:
-                    pygame.mixer.music.pause()
+                seek_to(click_ratio * track_length)
 
-    pos_ms = pygame.mixer.music.get_pos()
-    if pos_ms == -1:
-        current_time = track_length if is_playing else track_offset
-    else:
-        current_time = track_offset + (pos_ms / 1000.0)
+    current_time = get_current_time()
 
     target_heights = [0.0] * COLS
     if is_playing and total_samples > 0 and current_time < track_length:
